@@ -132,18 +132,18 @@ f_convert_qval_pval = function(qvalues,fdr_threshold) {
     return(p_values_reconstructed[length(p_values_reconstructed)])
 }
 
-p_to_symbol <- function(p) {
-  # Convert p-values to asterisk symbols: takes a vector of p-values and returns a vector of symbols
-  res <- character(length(p))  
-  
-  res[p < 0.001] <- "***"
-  res[p >= 0.001 & p < 0.01] <- "**"
-  res[p >= 0.01 & p < 0.1] <- "*"
-  res[p >= 0.1] <- "n.s."
-  
-  # Handle any other cases (e.g., NAs in the original p-values)
+p_to_symbol <- function(p, cutoffs = c(0.001, 0.01, 0.05), symbols = c("***", "**", "*"), ns_symbol = "n.s.") {
+  # Convert p-values (or q-values) to asterisk symbols.
+  # Default cutoffs follow the common convention: *** < 0.001, ** < 0.01, * < 0.05.
+  # For FDR-based displays with a 0.1 threshold, pass cutoffs = c(0.001, 0.01, 0.1).
+  # NA input returns NA.
+  stopifnot(length(cutoffs) == length(symbols), !is.unsorted(cutoffs))
+  res <- rep(ns_symbol, length(p))
+  # assign from the largest cutoff down so smaller cutoffs override
+  for (i in rev(seq_along(cutoffs))) {
+    res[!is.na(p) & p < cutoffs[i]] <- symbols[i]
+  }
   res[is.na(p)] <- NA
-  
   return(res)
 }
 
@@ -757,8 +757,10 @@ f_create_upper_triangle_matrix <- function(named_vector,condition_levels) {
   return(p_matrix)
 }
 
-f_plot_signif_matrix <- function(upper_tri_matrix, condition_levels = NULL) {
+f_plot_signif_matrix <- function(upper_tri_matrix, condition_levels = NULL, q_cutoffs = c(0.001, 0.01, 0.1)) {
   # takes a matrix with correlation values and returns a heatmap colored by significane level
+  # q_cutoffs: thresholds for ***, **, * (default keeps the historical FDR 0.1 display)
+  stopifnot(length(q_cutoffs) == 3)
 
   if (is.null(condition_levels)) {
     condition_levels <- rownames(upper_tri_matrix)
@@ -771,15 +773,14 @@ f_plot_signif_matrix <- function(upper_tri_matrix, condition_levels = NULL) {
       condition1 = factor(condition1, levels = (condition_levels)),
       condition2 = factor(condition2, levels = rev(condition_levels))
     ) %>%
-    mutate(p_sym = p_to_symbol(value))
+    mutate(p_sym = p_to_symbol(value, cutoffs = q_cutoffs))
   
-  # define p-value legend
-  #! Make sure this matches the assigned p-values in the p_to_symbol function
+  # define p-value legend (derived from q_cutoffs so labels always match the symbols)
   p_val_legend <- c(
-    "***" = "q<0.001",
-    "**" = "q<0.01",
-    "*" = "q<0.1",
-    "n.s." = "q>=0.1"
+    "***" = paste0("q<", q_cutoffs[1]),
+    "**" = paste0("q<", q_cutoffs[2]),
+    "*" = paste0("q<", q_cutoffs[3]),
+    "n.s." = paste0("q>=", q_cutoffs[3])
   )
   p_val_colors <- c(
     "***" = "black",
