@@ -1249,7 +1249,8 @@ f_create_hsv_colors <- function(phylum_info_df){
 
                                  "Proteobacteria" = 301/360, ##FF00D5
                                  "Pseudomonadota" = 301/360, ##FF00D5
-                                 "Campylobacterota" = 40/360 )) %>% ##FFAB00
+                                 # Clear orange, well separated from the 50/360 yellow used for other phyla.
+                                 "Campylobacterota" = 25/360 )) %>% ##FF6A00
     rename(phylum = name,hue = value)
   
   #define h-range for all other phyla: 
@@ -1270,6 +1271,10 @@ f_create_hsv_colors <- function(phylum_info_df){
     # mutate(val = pracma::linspace(x1=max(v.range),x2 = min(v.range),n = as.numeric(n()))) %>% 
     # ungroup() %>%          
     mutate(sat = runif(nrow(.),min = min(s.range),max = max(s.range))) %>%     
+    # Keep Campylobacterota saturated so it stays orange rather than tan. Applied
+    # after the single runif() draw, so all other taxa keep identical colours.
+    mutate(sat = if_else(!is.na(phylum.y) & phylum.y == "Campylobacterota",
+                         pmax(sat, 0.75), sat)) %>% 
     rename(phylum = phylum.x) %>% 
     select(-phylum.y) %>% 
     as.data.frame()
